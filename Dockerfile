@@ -69,7 +69,7 @@ RUN set -eux; \
       apt-transport-https ca-certificates less nano \
       tzdata libatomic1 wget make xz-utils git nginx \
       unzip libmagickwand-dev libjpeg-dev libpng-dev libwebp-dev libpq-dev libzip-dev \
-      composer php-fpm php-curl php-mbstring php-imagick php-gd php-pgsql php-xml php-dev php-pear php-bcmath php-zip dump-init \
+      composer php-fpm php-curl php-mbstring php-imagick php-gd php-pgsql php-xml php-dev php-pear php-bcmath php-zip dumb-init \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
 #    # Remove MOTD
