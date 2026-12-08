@@ -2,10 +2,12 @@
 
 export MOVIM_MAIN_URL=${MOVIM_MAIN_URL:-https://localhost}
 
-init_config() {	
-	for conf in $(find /etc/nginx/tpl-enabled -name "*.conf"); do 
+init_config() {
+	rm /etc/nginx/sites-enabled/default
+
+	for conf in $(find /etc/nginx/tpl-enabled -name "*.conf"); do
 		filename=$(basename "$conf")
-		envsubst < "$conf" > "/etc/nginx/conf-enabled/$filename"
+		sed "s|\${MOVIM_MAIN_URL}|${MOVIM_MAIN_URL}|g" "$conf" > "/etc/nginx/sites-enabled/$filename"
 	done
 }
 

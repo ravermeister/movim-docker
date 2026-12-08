@@ -45,7 +45,7 @@ COPY assets/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # add nginx config to template dir for Env Var processing
-COPY assets/movim-nginx.conf assets/galene-nginx.conf /etc/nginx/tpl-enabled
+COPY assets/movim-nginx.conf assets/galene-nginx.conf /etc/nginx/tpl-enabled/
 
 # switch to www-data user
 RUN chown -R www-data:www-data /var/www \
