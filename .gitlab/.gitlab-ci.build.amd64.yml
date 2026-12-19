@@ -7,28 +7,12 @@ galene_amd64:
     - if: '$CI_SERVER_URL == "https://gitlab.com"'
 
 image_amd64:
-  extends: .image_build
+  extends: .image_build_test_publish
   tags:
     - gitlab-org-docker
   dependencies:
     - prepare_image_amd64
     - galene_amd64
-  variables:
-    BUILDX_ARCHITECTURE: linux-amd64
-    TARGET_PLATFORM: linux/amd64
-    IMAGE_ARCH: amd64
-    DOCKERFILE_TARGET: movim-amd64
-  rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
-
-image_amd64_test:
-  extends: .image_test_publish
-  tags:
-    - gitlab-org-docker
-  dependencies:
-    - prepare_image_amd64
-    - image_amd64
   variables:
     BUILDX_ARCHITECTURE: linux-amd64
     TARGET_PLATFORM: linux/amd64

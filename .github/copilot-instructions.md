@@ -19,16 +19,16 @@ This repository packages the upstream Movim PHP application and optional Galène
 - Test a running container's admin command with:
   - `docker compose exec -u www-data movim bash -c 'cd /usr/local/share/movim && php daemon.php setAdmin example@movim.eu'`
 - There is no repository test runner or lint configuration. Useful targeted checks are Docker Compose config validation, `docker buildx build`, shell syntax `bash -n assets/entrypoint.sh`, and nginx/PHP syntax checks inside a built or running image.
-- GitLab CI builds images under `.gitlab/`. `.gitlab-ci.yml` runs prepare, Galène sync, build/test, then release stages; CI, not `docker-compose.yml`, creates `assets/galene.tgz`.
+- GitLab CI builds images under `.gitlab/`. `.gitlab-ci.yml` runs prepare, Galène sync, one build-and-test job per architecture, then release stages; CI, not `docker-compose.yml`, creates `assets/galene.tgz`.
 - CI tests images by running `bash -n` on the entrypoint, `php-fpm -t`, `nginx -t`, and `php -l daemon.php` inside the container.
 - Feature branches and merge requests build and test locally on the native runner without registry login or image publishing.
-- `main` and `develop` push an architecture image to Docker Hub only after its local test passes; the release stage assembles version/alias tags. Set a masked `DOCKERHUB_TOKEN` CI/CD variable on both GitLab instances and protect `main`/`develop`; `DOCKERHUB_USERNAME` is `ravermeister`.
+- `main` and `develop` push an architecture image to Docker Hub only after its in-job test passes; the release stage assembles version/alias tags. Set a masked `DOCKERHUB_TOKEN` CI/CD variable on both GitLab instances and protect `main`/`develop`; `DOCKERHUB_USERNAME` is `ravermeister`.
 
 ## Architecture
 
 - `Dockerfile` defines separate AMD64 and ARM64 base stages, then `movim-amd64` and `movim-arm64` stages. Both stages clone and checkout Movim, run `composer install`, and install the prebuilt Galène archive.
 - AMD64 jobs run on the `gitlab-org-docker` runner on `gitlab.com`; ARM64 jobs and multi-architecture manifest assembly use the `docker` and `arm64` runner tags on `gitlab.rimkus.it`. Both instances must run the same `main`/`develop` commit: the ARM64 release waits for both tested architecture tags on Docker Hub before publishing the version and alias manifests.
-- Version tags come from the first line of `VERSION`: `main` publishes that version plus `latest`; `develop` publishes `<version>-SNAPSHOT` plus `SNAPSHOT`; other branches and merge requests build/test only. `main` also creates a GitLab Release linking to the Docker Hub tag.
+- Version tags come from the first line of `VERSION`: `main` publishes that version plus `latest`; `develop` publishes `<version>-SNAPSHOT` plus `SNAPSHOT`; other branches and merge requests build/test only. `main` creates a versioned GitLab Release, and `develop` creates a unique Snapshot release; both link to the Docker Hub image.
 - Use a new `movim_version` value for each `main` release because the GitLab Release uses that value as its Git tag.
 - `assets/entrypoint.sh` is the container entrypoint:
   - as root, renders nginx templates with `envsubst`, starts PHP-FPM and nginx, fixes writable volume ownership, then switches to `www-data`;
