@@ -14,7 +14,7 @@
     # custom commands as array above
     - !reference [.init_alpine_docker, logout]
 
-.image_build_test_release:
+.image_build:
   stage: build
   extends: .dind
   script:
@@ -26,8 +26,20 @@
         --build-arg MOVIM_VERSION="${MOVIM_VERSION}" \
         --tag "$LOCAL_IMAGE" \
         --target "${DOCKERFILE_TARGET}" \
-        --load \
+        --output type=docker,dest=movim-image.tar \
         .
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - movim-image.tar
+
+.image_test_publish:
+  stage: test
+  extends: .dind
+  script:
+    - |
+      LOCAL_IMAGE="movim:ci-${CI_PIPELINE_ID}-${IMAGE_ARCH}"
+      docker load --input movim-image.tar
       docker run --rm --entrypoint /bin/bash "$LOCAL_IMAGE" -ec \
         'bash -n /usr/local/bin/entrypoint.sh &&
          php-fpm -t &&
@@ -92,8 +104,9 @@
       Pull with `docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}`.
     assets:
       links:
-        - name: "Docker Hub: ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}"
+        - name: "Docker Hub image: docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}"
           url: "https://hub.docker.com/r/ravermeister/movim/tags?name=${IMAGE_VERSION}"
+          link_type: image
 
 .galene_builder:
   need_build:

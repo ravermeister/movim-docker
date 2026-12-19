@@ -5,10 +5,24 @@ galene_arm64:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it"'
 
 image_arm64:
-  extends: .image_build_test_release
+  extends: .image_build
   dependencies:
     - prepare_image_arm64
     - galene_arm64
+  variables:
+    BUILDX_ARCHITECTURE: linux-arm64
+    TARGET_PLATFORM: linux/arm64
+    IMAGE_ARCH: arm64
+    DOCKERFILE_TARGET: movim-arm64
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH'
+
+image_arm64_test:
+  extends: .image_test_publish
+  dependencies:
+    - prepare_image_arm64
+    - image_arm64
   variables:
     BUILDX_ARCHITECTURE: linux-arm64
     TARGET_PLATFORM: linux/arm64
@@ -24,7 +38,7 @@ publish_manifest:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
   needs:
     - prepare_image_arm64
-    - image_arm64
+    - image_arm64_test
 
 release_main:
   extends: .gitlab_release
@@ -36,3 +50,17 @@ release_main:
     - arm64
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH == "main"'
+
+release_develop:
+  extends: .gitlab_release
+  release:
+    tag_name: "${IMAGE_VERSION}-${CI_PIPELINE_IID}"
+    name: "Movim ${IMAGE_VERSION} (pipeline ${CI_PIPELINE_IID})"
+  needs:
+    - prepare_image_arm64
+    - publish_manifest
+  tags:
+    - docker
+    - arm64
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH == "develop"'

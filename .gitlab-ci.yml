@@ -2,6 +2,7 @@ stages:
   - prepare
   - sync
   - build
+  - test
   - release
 
 workflow:
