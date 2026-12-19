@@ -14,47 +14,32 @@
     # custom commands as array above
     - !reference [.init_alpine_docker, logout]
 
-.image_build:
+.image_build_test_release:
   stage: build
   extends: .dind
   script:
     - |
-      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
+      LOCAL_IMAGE="movim:ci-${CI_PIPELINE_ID}-${IMAGE_ARCH}"
       docker buildx build --no-cache --force-rm --compress \
         --platform "${TARGET_PLATFORM}" \
         --build-arg MOVIM_GIT_REPO="${MOVIM_REPOSITORY}" \
         --build-arg MOVIM_VERSION="${MOVIM_VERSION}" \
-        --tag "$CANDIDATE_IMAGE" \
+        --tag "$LOCAL_IMAGE" \
         --target "${DOCKERFILE_TARGET}" \
-        --push \
+        --load \
         .
-
-.image_test:
-  stage: test
-  extends: .dind
-  script:
-    - |
-      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
-      docker pull "$CANDIDATE_IMAGE"
-      docker run --rm --entrypoint /bin/bash "$CANDIDATE_IMAGE" -ec \
+      docker run --rm --entrypoint /bin/bash "$LOCAL_IMAGE" -ec \
         'bash -n /usr/local/bin/entrypoint.sh &&
          php-fpm -t &&
          nginx -t &&
          php -l daemon.php'
-
-.image_publish:
-  stage: release
-  extends: .dind
-  script:
-    - |
-      : "${DOCKERHUB_USERNAME:?Set the DOCKERHUB_USERNAME CI/CD variable}"
-      : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN CI/CD variable}"
-      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
-      printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
-      docker pull "$CANDIDATE_IMAGE"
-      docker tag "$CANDIDATE_IMAGE" "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
-      docker push "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
-      docker logout
+      if [ "$CI_COMMIT_BRANCH" = "main" ] || [ "$CI_COMMIT_BRANCH" = "develop" ]; then
+        : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN CI/CD variable}"
+        printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+        docker tag "$LOCAL_IMAGE" "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
+        docker push "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
+        docker logout
+      fi
 
 .image_manifest:
   stage: release
