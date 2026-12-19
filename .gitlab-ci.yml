@@ -92,9 +92,14 @@ prepare_image_arm64:
     - docker buildx version
     - docker context create gitlab-context >/dev/null    
     - docker buildx create --name gitlab-builder --use gitlab-context >/dev/null
-    - echo "${CI_REGISTRY_PASSWORD}" | docker login --username "${CI_REGISTRY_USER}" --password-stdin "${CI_REGISTRY}" 2>/dev/null
+    - |
+      : "${CI_REGISTRY:?Enable the GitLab Container Registry for this project}"
+      : "${CI_REGISTRY_IMAGE:?GitLab Container Registry image path is unavailable}"
+      : "${CI_REGISTRY_USER:?GitLab Container Registry credentials are unavailable}"
+      : "${CI_REGISTRY_PASSWORD:?GitLab Container Registry credentials are unavailable}"
+      printf '%s' "$CI_REGISTRY_PASSWORD" | docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
   logout:
-    - docker logout "${CI_REGISTRY}" || true
+    - if [ -n "${CI_REGISTRY:-}" ]; then docker logout "${CI_REGISTRY}" || true; fi
 
 .init_alpine_golang:
   init_env:

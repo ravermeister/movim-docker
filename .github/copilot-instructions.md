@@ -22,6 +22,7 @@ This repository packages the upstream Movim PHP application and optional Galène
 - GitLab CI builds images under `.gitlab/`. `.gitlab-ci.yml` runs prepare, Galène sync, build, test, then release stages; CI, not `docker-compose.yml`, creates `assets/galene.tgz`.
 - CI tests the exact staged image by running `bash -n` on the entrypoint, `php-fpm -t`, `nginx -t`, and `php -l daemon.php` inside the container.
 - Build jobs push uniquely tagged candidates to the GitLab Container Registry for the test stage. Configure registry cleanup for old pipeline candidate tags as appropriate.
+- Enable the GitLab Container Registry on both projects; the build/test flow stages candidate images there using GitLab's predefined `CI_REGISTRY_*` variables.
 - Set masked GitLab CI/CD variables `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` on both GitLab instances for Docker Hub publishing; protect `main` and `develop` so release credentials are only exposed to trusted branch pipelines.
 
 ## Architecture
