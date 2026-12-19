@@ -1,0 +1,4 @@
+apt-transport-https ca-certificates less nano tzdata libatomic1
+unzip libmagickwand-dev libjpeg-dev libpng-dev libwebp-dev libpq-dev libzip-dev
+wget make xz-utils git nginx composer php-fpm php-curl php-mbstring php-imagick
+php-gd php-pgsql php-xml php-dev php-pear php-bcmath php-zip gettext-base dumb-init

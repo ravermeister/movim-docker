@@ -5,18 +5,15 @@ description="Movim Arm Docker Image based on debian-slim"
 SHELL ["/bin/sh", "-c"]
 ENV LANG=C.UTF-8
 # Install required packages
+COPY assets/deb-dependencies.txt /tmp/dependencies.txt
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive \
     && apt-get update -q \
-    && apt-get install -yq --no-install-recommends \
-      apt-transport-https ca-certificates less nano \
-      tzdata libatomic1 wget make xz-utils git nginx \
-      unzip libmagickwand-dev libjpeg-dev libpng-dev libwebp-dev libpq-dev libzip-dev \
-      composer php-fpm php-curl php-mbstring php-imagick php-gd php-pgsql php-xml php-dev php-pear php-zip php-bcmath dumb-init \
+    && xargs -r -a /tmp/dependencies.txt apt-get install -yq --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
-#    # Remove MOTD
-    && rm -rf /etc/update-motd.d /etc/motd /etc/motd.dynamic \
+#   Remove unused files
+    && rm -rf /etc/update-motd.d /etc/motd /etc/motd.dynamic /tmp/dependencies.txt \
     && ln -fs /dev/null /run/motd.dynamic
 
 # install php modules
@@ -61,19 +58,16 @@ LABEL org.opencontainers.image.authors="Jonny Rimkus <jonny@rimkus.it>" \
 description="Movim Arm Docker Image based on debian-slim"
 SHELL ["/bin/sh", "-c"]
 ENV LANG=C.UTF-8
+COPY assets/deb-dependencies.txt /tmp/dependencies.txt
 # Install required packages
 RUN set -eux; \
     export DEBIAN_FRONTEND=noninteractive \
     && apt-get update -q \
-    && apt-get install -yq --no-install-recommends \
-      apt-transport-https ca-certificates less nano \
-      tzdata libatomic1 wget make xz-utils git nginx \
-      unzip libmagickwand-dev libjpeg-dev libpng-dev libwebp-dev libpq-dev libzip-dev \
-      composer php-fpm php-curl php-mbstring php-imagick php-gd php-pgsql php-xml php-dev php-pear php-bcmath php-zip dumb-init \
+    && xargs -r -a /tmp/dependencies.txt apt-get install -yq --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
-#    # Remove MOTD
-    && rm -rf /etc/update-motd.d /etc/motd /etc/motd.dynamic \
+#   Remove unused files
+    && rm -rf /etc/update-motd.d /etc/motd /etc/motd.dynamic /tmp/dependencies.txt \
     && ln -fs /dev/null /run/motd.dynamic
 
 # install php modules

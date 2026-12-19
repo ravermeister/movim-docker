@@ -3,12 +3,11 @@
 export MOVIM_MAIN_URL=${MOVIM_MAIN_URL:-https://localhost}
 
 init_config() {
-	rm /etc/nginx/sites-enabled/default
-
-	for conf in $(find /etc/nginx/tpl-enabled -name "*.conf"); do
-		filename=$(basename "$conf")
-		sed "s|\${MOVIM_MAIN_URL}|${MOVIM_MAIN_URL}|g" "$conf" > "/etc/nginx/sites-enabled/$filename"
-	done
+  find /etc/nginx/tpl-enabled -maxdepth 1 -name "*.conf" -print0 | while IFS= read -r -d '' conf; do
+      filename="${conf##*/}"
+      # shellcheck disable=SC2016
+      envsubst '${DOMAIN} ${PORT} ${BACKEND_HOST}' < "$conf" > "/etc/nginx/conf-enabled/$filename"
+  done
 }
 
 movim_daemon() {
