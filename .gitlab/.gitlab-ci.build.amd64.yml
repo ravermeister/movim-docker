@@ -1,51 +1,50 @@
-### galene amd64
 galene_amd64:
-  stage: create
+  stage: sync
   extends: .galene
   tags:
     - gitlab-org-docker
   rules:
-    - if: $CI_SERVER_URL == "https://gitlab.com"
+    - if: '$CI_SERVER_URL == "https://gitlab.com"'
 
-### create amd64
 image_amd64:
-  extends: .dind
-  stage: create
+  extends: .image_build
   tags:
     - gitlab-org-docker
-  dependencies: 
+  dependencies:
+    - prepare_image
     - galene_amd64
-  needs: 
-    - galene_amd64
+  variables:
+    BUILDX_ARCHITECTURE: linux-amd64
+    TARGET_PLATFORM: linux/amd64
+    IMAGE_ARCH: amd64
+    DOCKERFILE_TARGET: movim-amd64
   rules:
-    - if: $CI_SERVER_URL == "https://gitlab.com"
-  script:
-    - echo "build Movim Version $MOVIM_VERSION"
-    - >
-      docker buildx build --no-cache --force-rm --compress --load \
-        --platform "linux/amd64" \
-        --build-arg MOVIM_GIT_REPO=$MOVIM_REPOSITORY \
-        --build-arg MOVIM_VERSION=$MOVIM_VERSION \
-        -t "${IMAGE_NAME}" \
-        -t "${CI_REGISTRY_IMAGE}:amd64" \
-        --target movim-amd64 \
-        .
-    - docker push "${CI_REGISTRY_IMAGE}:amd64"
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
 
-### add amd64 to manifest
-manifest_amd64:
-  extends: .dind
-  stage: release
+image_amd64_test:
+  extends: .image_test
   tags:
     - gitlab-org-docker
-  dependencies: [ ]
-  needs:
-    - image_amd64
+  variables:
+    BUILDX_ARCHITECTURE: linux-amd64
+    IMAGE_ARCH: amd64
   rules:
-    - if: $CI_SERVER_URL == "https://gitlab.com"
-  script:    
-    - docker buildx imagetools create --tag "${CI_REGISTRY_IMAGE}:latest" "${CI_REGISTRY_IMAGE}:amd64"  
-    - docker buildx imagetools create --tag "${CI_REGISTRY_IMAGE}:${MOVIM_VERSION}" "${CI_REGISTRY_IMAGE}:amd64"
-    # append possible arm64
-    - docker buildx imagetools create --append --tag "${CI_REGISTRY_IMAGE}:latest" "${CI_REGISTRY_IMAGE}:arm64"  
-    - docker buildx imagetools create --append --tag "${CI_REGISTRY_IMAGE}:${MOVIM_VERSION}" "${CI_REGISTRY_IMAGE}:arm64"
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
+  needs:
+    - prepare_image
+    - image_amd64
+
+publish_amd64:
+  extends: .image_publish
+  tags:
+    - gitlab-org-docker
+  variables:
+    BUILDX_ARCHITECTURE: linux-amd64
+    IMAGE_ARCH: amd64
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
+  needs:
+    - prepare_image
+    - image_amd64_test

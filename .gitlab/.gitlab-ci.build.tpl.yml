@@ -14,6 +14,102 @@
     # custom commands as array above
     - !reference [.init_alpine_docker, logout]
 
+.image_build:
+  stage: build
+  extends: .dind
+  script:
+    - |
+      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
+      docker buildx build --no-cache --force-rm --compress \
+        --platform "${TARGET_PLATFORM}" \
+        --build-arg MOVIM_GIT_REPO="${MOVIM_REPOSITORY}" \
+        --build-arg MOVIM_VERSION="${MOVIM_VERSION}" \
+        --tag "$CANDIDATE_IMAGE" \
+        --target "${DOCKERFILE_TARGET}" \
+        --push \
+        .
+
+.image_test:
+  stage: test
+  extends: .dind
+  script:
+    - |
+      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
+      docker pull "$CANDIDATE_IMAGE"
+      docker run --rm --entrypoint /bin/bash "$CANDIDATE_IMAGE" -ec \
+        'bash -n /usr/local/bin/entrypoint.sh &&
+         php-fpm -t &&
+         nginx -t &&
+         php -l daemon.php'
+
+.image_publish:
+  stage: release
+  extends: .dind
+  script:
+    - |
+      : "${DOCKERHUB_USERNAME:?Set the DOCKERHUB_USERNAME CI/CD variable}"
+      : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN CI/CD variable}"
+      CANDIDATE_IMAGE="${CI_REGISTRY_IMAGE}:${CI_PIPELINE_ID}-${CI_COMMIT_SHA}-${IMAGE_ARCH}"
+      printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+      docker pull "$CANDIDATE_IMAGE"
+      docker tag "$CANDIDATE_IMAGE" "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
+      docker push "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${IMAGE_ARCH}"
+      docker logout
+
+.image_manifest:
+  stage: release
+  extends: .dind
+  script:
+    - |
+      : "${DOCKERHUB_USERNAME:?Set the DOCKERHUB_USERNAME CI/CD variable}"
+      : "${DOCKERHUB_TOKEN:?Set the DOCKERHUB_TOKEN CI/CD variable}"
+      printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+
+      for arch in amd64 arm64; do
+        arch_image="${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-${arch}"
+        available=false
+        for attempt in $(seq 1 60); do
+          if docker buildx imagetools inspect "$arch_image" >/dev/null 2>&1; then
+            available=true
+            break
+          fi
+          sleep 30
+        done
+        if [ "$available" != true ]; then
+          echo "Timed out waiting for $arch_image" >&2
+          exit 1
+        fi
+      done
+
+      docker buildx imagetools create \
+        --tag "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}" \
+        "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-amd64" \
+        "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-arm64"
+      if [ -n "$IMAGE_ALIAS" ]; then
+        docker buildx imagetools create \
+          --tag "${DOCKERHUB_IMAGE}:${IMAGE_ALIAS}" \
+          "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-amd64" \
+          "${DOCKERHUB_IMAGE}:${IMAGE_VERSION}-arm64"
+      fi
+      docker logout
+
+.gitlab_release:
+  stage: release
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  script:
+    - echo "Creating GitLab release for ${IMAGE_VERSION}"
+  release:
+    tag_name: "$IMAGE_VERSION"
+    name: "Movim $IMAGE_VERSION"
+    description: |
+      Docker image: `${DOCKERHUB_IMAGE}:${IMAGE_VERSION}`
+
+      Pull with `docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}`.
+    assets:
+      links:
+        - name: "Docker Hub: ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}"
+          url: "https://hub.docker.com/r/ravermeister/movim/tags?name=${IMAGE_VERSION}"
+
 .galene_builder:
   need_build:
     # HEAD-Request an die Generic Package Registry senden
@@ -67,6 +163,10 @@
 
   save_artifact:
     - |
+      if [ "$CI_COMMIT_BRANCH" != "main" ] && [ "$CI_COMMIT_BRANCH" != "develop" ]; then
+        echo "Not publishing Galène artifact from branch $CI_COMMIT_BRANCH."
+        exit 0
+      fi
       source "$CI_PROJECT_DIR/build.env"
       if [ "$NEEDS_BUILD" = "true" ]; then
         echo "Speichere fertiges Artefakt in die GitLab Registry..."
@@ -78,7 +178,7 @@
         )
         printf "%s\n" "$SAVE_RESPONSE"
 
-        echo "Bereinige Registry (Behalte maximal die neuesten $KEEP_VERSIONS Versionen)..."              
+        echo "Bereinige Registry (Behalte maximal die neuesten $GALENE_KEEP_VERSIONS Versionen)..."
         PACKAGES_JSON=$(
           curl --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
             --silent "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages?package_name=galene&sort=desc&order_by=id"
@@ -87,9 +187,9 @@
         if [ -z "$PACKAGES_JSON" ] || echo "$PACKAGES_JSON" | grep -q "error" || [ "$PACKAGES_JSON" = "[]" ]; then
           echo "Registry ist noch leer oder neu initialisiert. Keine alten Versionen zum Löschen."
         else
-          OLD_PACKAGE_IDs=$(echo "$PACKAGES_JSON" | jq -r ".[${KEEP_VERSIONS}:].id | select(. != null)")
+          OLD_PACKAGE_IDs=$(echo "$PACKAGES_JSON" | jq -r ".[${GALENE_KEEP_VERSIONS}:].id | select(. != null)")
           if [ -z "$OLD_PACKAGE_IDs" ]; then
-              echo "Registry ist sauber. Das Limit von $KEEP_VERSIONS Versionen wurde nicht überschritten."
+              echo "Registry ist sauber. Das Limit von $GALENE_KEEP_VERSIONS Versionen wurde nicht überschritten."
           else
             for PACKAGE_ID in $OLD_PACKAGE_IDs; do
               VERSION_NAME=$(echo "$PACKAGES_JSON" | jq -r ".[] | select(.id == ${PACKAGE_ID}) | .version")
