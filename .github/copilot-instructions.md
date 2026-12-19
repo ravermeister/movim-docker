@@ -27,7 +27,7 @@ This repository packages the upstream Movim PHP application and optional Galène
 ## Architecture
 
 - `Dockerfile` defines separate AMD64 and ARM64 base stages, then `movim-amd64` and `movim-arm64` stages. Both stages clone and checkout Movim, run `composer install`, and install the prebuilt Galène archive.
-- AMD64 jobs run on `gitlab.com`; ARM64 jobs and multi-architecture manifest assembly run on `gitlab.rimkus.it`. Both instances must run the same `main`/`develop` commit: the ARM64 release waits for both architecture tags on Docker Hub before publishing the version and alias manifests.
+- AMD64 jobs run on the `gitlab-org-docker` runner on `gitlab.com`; ARM64 jobs and multi-architecture manifest assembly use the `docker` and `arm64` runner tags on `gitlab.rimkus.it`. Both instances must run the same `main`/`develop` commit: the ARM64 release waits for both architecture tags on Docker Hub before publishing the version and alias manifests.
 - Version tags come from the first line of `VERSION`: `main` publishes that version plus `latest`; `develop` publishes `<version>-SNAPSHOT` plus `SNAPSHOT`; other branches and merge requests build/test only. `main` also creates a GitLab Release linking to the Docker Hub tag.
 - Use a new `movim_version` value for each `main` release because the GitLab Release uses that value as its Git tag.
 - `assets/entrypoint.sh` is the container entrypoint:

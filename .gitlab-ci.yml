@@ -26,7 +26,7 @@ variables:
   GALENE_PACKAGE_BASE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/galene"
   GALENE_KEEP_VERSIONS: 3 # Maximal zu behaltende Versionen
 
-prepare_image:
+.prepare_image:
   stage: prepare
   image: alpine:3.21
   script:
@@ -55,9 +55,23 @@ prepare_image:
   artifacts:
     reports:
       dotenv: image.env
+
+prepare_image_amd64:
+  extends: .prepare_image
+  tags:
+    - gitlab-org-docker
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
+
+prepare_image_arm64:
+  extends: .prepare_image
+  tags:
+    - docker
+    - arm64
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH'
 
 .init_versions:
   env_vars:

@@ -11,7 +11,7 @@ image_amd64:
   tags:
     - gitlab-org-docker
   dependencies:
-    - prepare_image
+    - prepare_image_amd64
     - galene_amd64
   variables:
     BUILDX_ARCHITECTURE: linux-amd64
@@ -33,7 +33,7 @@ image_amd64_test:
     - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
   needs:
-    - prepare_image
+    - prepare_image_amd64
     - image_amd64
 
 publish_amd64:
@@ -46,5 +46,5 @@ publish_amd64:
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.com" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
   needs:
-    - prepare_image
+    - prepare_image_amd64
     - image_amd64_test

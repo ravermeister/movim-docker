@@ -7,7 +7,7 @@ galene_arm64:
 image_arm64:
   extends: .image_build
   dependencies:
-    - prepare_image
+    - prepare_image_arm64
     - galene_arm64
   variables:
     BUILDX_ARCHITECTURE: linux-arm64
@@ -27,7 +27,7 @@ image_arm64_test:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "merge_request_event"'
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH'
   needs:
-    - prepare_image
+    - prepare_image_arm64
     - image_arm64
 
 publish_arm64:
@@ -38,7 +38,7 @@ publish_arm64:
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
   needs:
-    - prepare_image
+    - prepare_image_arm64
     - image_arm64_test
 
 publish_manifest:
@@ -46,13 +46,16 @@ publish_manifest:
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
   needs:
-    - prepare_image
+    - prepare_image_arm64
     - publish_arm64
 
 release_main:
   extends: .gitlab_release
   needs:
-    - prepare_image
+    - prepare_image_arm64
     - publish_manifest
+  tags:
+    - docker
+    - arm64
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH == "main"'
