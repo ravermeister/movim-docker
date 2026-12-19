@@ -35,6 +35,7 @@ variables:
     - docker buildx version
     - docker context create gitlab-context >/dev/null
     - docker buildx create --name gitlab-builder --use >/dev/null
+    - docker buildx create --name gitlab-builder --use gitlab-context >/dev/null
     - echo "${CI_REGISTRY_PASSWORD}" | docker login --username "${CI_REGISTRY_USER}" --password-stdin "${CI_REGISTRY}" 2>/dev/null
   logout:
     - docker logout
