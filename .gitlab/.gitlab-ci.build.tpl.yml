@@ -30,7 +30,12 @@
         .
       docker run --rm --entrypoint /bin/bash "$LOCAL_IMAGE" -ec \
         'bash -n /usr/local/bin/entrypoint.sh &&
-         php-fpm -t &&
+         PHP_FPM_BIN="$(find /usr/sbin -maxdepth 1 -type f -name "php-fpm[0-9]*" -print -quit)" &&
+         if [ -z "$PHP_FPM_BIN" ]; then
+           echo "PHP-FPM binary not found in /usr/sbin" >&2
+           exit 1
+         fi &&
+         "$PHP_FPM_BIN" -t &&
          nginx -t &&
          php -l daemon.php'
       if [ "$CI_COMMIT_BRANCH" = "main" ] || [ "$CI_COMMIT_BRANCH" = "develop" ]; then
