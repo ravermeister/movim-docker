@@ -25,8 +25,8 @@ Keep durable user decisions and implementation facts here so future work can use
 
 ## Active investigation: job 38936
 
-1. Retrieve the job's full trace and identify the failing command.
-2. Compare the failure with the `upstream_movim_sync` script and its required CI settings.
+1. Add secret-safe phase markers and failure reporting to `upstream_movim_sync`.
+2. Run the scheduled job once to expose the failing phase.
 3. Apply the smallest root-cause fix, validate it, and verify the job again.
 
-Known evidence: job 38936 is a scheduled `upstream_movim_sync` job on `develop`, commit `a938dda`, and ended with `script_failure`. Both public and authenticated raw traces collapse the multiline script and expose no command-level output; inspect the expanded script output in GitLab before changing the implementation.
+Known evidence: job 38936 is a scheduled `upstream_movim_sync` job on `develop`, commit `a938dda`, and ended with `script_failure`. Both public and authenticated raw traces collapse the multiline script and expose no command-level output. The user approved adding safe phase diagnostics rather than guessing at a fix. Never log token values.
