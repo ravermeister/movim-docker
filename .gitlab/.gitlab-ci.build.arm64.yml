@@ -39,9 +39,6 @@ release_main:
 
 release_develop:
   extends: .gitlab_release
-  release:
-    tag_name: "${IMAGE_VERSION}-${CI_PIPELINE_IID}"
-    name: "Movim ${IMAGE_VERSION} (pipeline ${CI_PIPELINE_IID})"
   needs:
     - prepare_image_arm64
     - publish_manifest

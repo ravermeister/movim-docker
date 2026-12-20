@@ -85,21 +85,38 @@
 
 .gitlab_release:
   stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  image: registry.gitlab.com/gitlab-org/cli:latest
+  variables:
+    GLAB_ENABLE_CI_AUTOLOGIN: "true"
   script:
-    - echo "Creating GitLab release for ${IMAGE_VERSION}"
-  release:
-    tag_name: "$IMAGE_VERSION"
-    name: "Movim $IMAGE_VERSION"
-    description: |
-      Docker image: `${DOCKERHUB_IMAGE}:${IMAGE_VERSION}`
+    - |
+      case "$CI_COMMIT_BRANCH" in
+        main)
+          RELEASE_TAG="$IMAGE_VERSION"
+          RELEASE_NAME="Movim $IMAGE_VERSION"
+          ;;
+        develop)
+          RELEASE_TAG="${IMAGE_VERSION}-${CI_PIPELINE_IID}"
+          RELEASE_NAME="Movim ${IMAGE_VERSION} (pipeline ${CI_PIPELINE_IID})"
+          ;;
+        *)
+          echo "Refusing to release branch $CI_COMMIT_BRANCH" >&2
+          exit 1
+          ;;
+      esac
 
-      Pull with `docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}`.
-    assets:
-      links:
-        - name: "Docker Hub image: docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}"
-          url: "https://hub.docker.com/r/ravermeister/movim/tags?name=${IMAGE_VERSION}"
-          link_type: image
+      RELEASE_DESCRIPTION=$(printf 'Docker image: `%s:%s`\n\nPull with `docker pull %s:%s`.\n' \
+        "$DOCKERHUB_IMAGE" "$IMAGE_VERSION" "$DOCKERHUB_IMAGE" "$IMAGE_VERSION")
+      RELEASE_ASSET_NAME="Docker Hub image: docker pull ${DOCKERHUB_IMAGE}:${IMAGE_VERSION}"
+      RELEASE_ASSET_URL="https://hub.docker.com/r/ravermeister/movim/tags?name=${IMAGE_VERSION}"
+      RELEASE_ASSETS=$(printf '[{"name":"%s","url":"%s","link_type":"image"}]' \
+        "$RELEASE_ASSET_NAME" "$RELEASE_ASSET_URL")
+
+      glab release create "$RELEASE_TAG" \
+        --name "$RELEASE_NAME" \
+        --notes "$RELEASE_DESCRIPTION" \
+        --ref "$CI_COMMIT_SHA" \
+        --assets-links "$RELEASE_ASSETS"
 
 .galene_builder:
   need_build:
