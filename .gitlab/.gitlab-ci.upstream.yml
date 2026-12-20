@@ -192,14 +192,25 @@
         exit 1
       fi
       set_phase "commit VERSION update"
-      FILE_UPDATE="$(curl --fail-with-body --silent --show-error \
+      curl --fail-with-body --silent --show-error \
         --request PUT \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
         --data-urlencode "branch=${BRANCH}" \
         --data-urlencode "commit_message=Update Movim upstream to ${UPSTREAM_SHORT_SHA}" \
         --data-urlencode "content@VERSION.upstream" \
-        "${API_BASE}/repository/files/VERSION")"
-      SYNC_COMMIT_SHA="$(printf '%s' "$FILE_UPDATE" | jq -er '.commit_id')"
+        "${API_BASE}/repository/files/VERSION" >/dev/null
+
+      set_phase "read and verify VERSION commit"
+      BRANCH_COMMIT="$(curl --fail-with-body --silent --show-error \
+        --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
+        "$BRANCH_URL")"
+      SYNC_COMMIT_SHA="$(printf '%s' "$BRANCH_COMMIT" | jq -er '.commit.id')"
+      BRANCH_COMMIT_MESSAGE="$(printf '%s' "$BRANCH_COMMIT" | jq -er '.commit.message')"
+      EXPECTED_COMMIT_MESSAGE="Update Movim upstream to ${UPSTREAM_SHORT_SHA}"
+      if [ "$BRANCH_COMMIT_MESSAGE" != "$EXPECTED_COMMIT_MESSAGE" ]; then
+        echo "Unexpected updater branch commit: $BRANCH_COMMIT_MESSAGE" >&2
+        exit 1
+      fi
 
       MR_DESCRIPTION="Automated update of Movim to upstream master commit ${UPSTREAM_SHA}. This merge request is set to merge automatically after its pipeline succeeds."
       set_phase "create upstream update MR"
