@@ -32,7 +32,7 @@
       TOKEN_EXPIRES_AT="$(printf '%s' "$TOKEN_METADATA" | jq -r '.expires_at // empty')"
       if [ -n "$TOKEN_EXPIRES_AT" ]; then
         TOKEN_EXPIRY_EPOCH="$(date -u -d "$TOKEN_EXPIRES_AT" +%s)"
-        ROTATION_CUTOFF_EPOCH="$(date -u -d '+30 days' +%s)"
+        ROTATION_CUTOFF_EPOCH="$(date -u -d '+45 days' +%s)"
         if [ "$TOKEN_EXPIRY_EPOCH" -le "$ROTATION_CUTOFF_EPOCH" ]; then
           NEW_TOKEN_EXPIRES_AT="$(date -u -d '+90 days' +%F)"
           ROTATION_RESPONSE="$(curl --fail-with-body --silent --show-error \
