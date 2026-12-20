@@ -6,7 +6,10 @@ stages:
 
 workflow:
   rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "develop" && $CI_SERVER_URL == "https://gitlab.rimkus.it"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH =~ /^automation-movim-upstream-/'
+      when: never
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
       when: never
     - if: '$CI_COMMIT_BRANCH'
@@ -25,6 +28,11 @@ variables:
   GALENE_REPOSITORY: "https://github.com/jech/galene"  
   GALENE_PACKAGE_BASE_URL: "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/galene"
   GALENE_KEEP_VERSIONS: 3 # Maximal zu behaltende Versionen
+
+upstream_movim_sync:
+  extends: .upstream_movim_sync
+  rules:
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "develop"'
 
 .prepare_image:
   stage: prepare
@@ -62,7 +70,7 @@ prepare_image_amd64:
     - gitlab-org-docker
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"'
 
 prepare_image_arm64:
   extends: .prepare_image
@@ -71,7 +79,7 @@ prepare_image_arm64:
     - arm64
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"'
 
 .init_versions:
   env_vars:
@@ -103,6 +111,7 @@ prepare_image_arm64:
     # commands as array below
 
 include:
+  - local: .gitlab/.gitlab-ci.upstream.yml
   - local: .gitlab/.gitlab-ci.build.tpl.yml
   - local: .gitlab/.gitlab-ci.build.amd64.yml
   - local: .gitlab/.gitlab-ci.build.arm64.yml

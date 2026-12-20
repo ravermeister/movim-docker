@@ -1,5 +1,9 @@
 # Quick reference
 
+[![Build status](https://gitlab.rimkus.it/xmpp/movim-docker/badges/main/pipeline.svg?ignore_skipped=true)](https://gitlab.rimkus.it/xmpp/movim-docker/-/pipelines?ref=main)
+[![Latest GitLab release](https://gitlab.rimkus.it/xmpp/movim-docker/-/badges/release.svg)](https://gitlab.rimkus.it/xmpp/movim-docker/-/releases)
+[![Docker Hub version](https://img.shields.io/docker/v/ravermeister/movim?sort=semver)](https://hub.docker.com/r/ravermeister/movim/tags)
+
 - 	**Where to find the Docker Image**:
 	Docker Hub [ravermeister/movim](https://hub.docker.com/r/ravermeister/movim)
 -	**Where to get help**:

@@ -4,7 +4,7 @@ galene_amd64:
   tags:
     - gitlab-org-docker
   rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.com"'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE != "schedule"'
 
 image_amd64:
   extends: .image_build_test_publish
@@ -20,4 +20,4 @@ image_amd64:
     DOCKERFILE_TARGET: movim-amd64
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH'
+    - if: '$CI_SERVER_URL == "https://gitlab.com" && $CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"'
