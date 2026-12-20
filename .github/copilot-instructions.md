@@ -20,9 +20,10 @@ This repository packages the upstream Movim PHP application and optional Galène
   - `docker compose exec -u www-data movim bash -c 'cd /usr/local/share/movim && php daemon.php setAdmin example@movim.eu'`
 - There is no repository test runner or lint configuration. Useful targeted checks are Docker Compose config validation, `docker buildx build`, shell syntax `bash -n assets/entrypoint.sh`, and nginx/PHP syntax checks inside a built or running image.
 - GitLab CI builds images under `.gitlab/`. `.gitlab-ci.yml` runs prepare, Galène sync, one build-and-test job per architecture, then release stages; CI, not `docker-compose.yml`, creates `assets/galene.tgz`.
-- CI tests images by running `bash -n` on the entrypoint, `php-fpm -t`, `nginx -t`, and `php -l daemon.php` inside the container.
+- CI tests images by running `bash -n` on the entrypoint, the installed versioned PHP-FPM binary with `-t`, `nginx -t`, and `php -l daemon.php` inside the container.
 - Feature branches and merge requests build and test locally on the native runner without registry login or image publishing.
 - `main` and `develop` push an architecture image to Docker Hub only after its in-job test passes; the release stage assembles version/alias tags. Set a masked `DOCKERHUB_TOKEN` CI/CD variable on both GitLab instances and protect `main`/`develop`; `DOCKERHUB_USERNAME` is `ravermeister`.
+- On `gitlab.rimkus.it`, scheduled runs on `develop` check upstream Movim `master` monthly on the first day at `02:00 Europe/Berlin` and open an auto-merge MR when its pinned commit changes. Configure the schedule and a masked, protected `UPSTREAM_SYNC_TOKEN` CI/CD variable with `api` scope and permission to update branches and merge into `develop`. The job self-rotates the `raver-ai` project token when it expires within 45 days, requests a 90-day expiry, and updates the CI variable with the returned token.
 
 ## Architecture
 
@@ -43,6 +44,6 @@ This repository packages the upstream Movim PHP application and optional Galène
 - Keep the AMD64 and ARM64 Dockerfile stages behaviorally aligned. Shared package and PHP settings belong in `assets/`; only platform-specific base images should differ.
 - Keep nginx, PHP-FPM, PHP ini, environment examples, and Compose configuration consistent with `/usr/local/share/movim` and `/run/php/movim-fpm.sock`.
 - Service startup must retain the root-to-`www-data` handoff: privileged service initialization happens as root, while migrations and `daemon.php` run as `www-data`.
-- Update `VERSION` when changing upstream artifact versions. The GitLab CI templates derive build arguments and Galène package names from this file.
+- `VERSION` pins Movim to an upstream commit and pins Galène and MediaPipe assets. The nightly upstream job updates only `movim_version` through a merge request; GitLab CI derives build arguments and Galène package names from this file.
 - Galène support is treated as a generated artifact: `assets/galene.tgz` is rebuilt/uploaded in GitLab CI, or downloaded from the generic package registry when that version already exists. Only `main` and `develop` publish the artifact; feature/MR pipelines only use it for the image build.
 - Preserve placeholders in deployment Compose files (`/path/to/...` or `/etc/movim/...`) unless the change is intentionally environment-specific.
