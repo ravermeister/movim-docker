@@ -10,10 +10,19 @@
     - apk add --no-cache coreutils curl git jq
   script:
     - |
+      CURRENT_PHASE="startup"
+      trap 'exit_status=$?; if [ "$exit_status" -ne 0 ]; then printf "upstream_movim_sync failed in phase: %s (exit %s)\n" "$CURRENT_PHASE" "$exit_status" >&2; fi; exit "$exit_status"' EXIT
+      set_phase() {
+        CURRENT_PHASE="$1"
+        printf 'upstream_movim_sync phase: %s\n' "$CURRENT_PHASE"
+      }
+
+      set_phase "validate required CI variable"
       : "${UPSTREAM_SYNC_TOKEN:?Set the masked UPSTREAM_SYNC_TOKEN CI/CD variable}"
 
       SYNC_TOKEN="$UPSTREAM_SYNC_TOKEN"
       API_BASE="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}"
+      set_phase "read active raver-ai project token"
       ACCESS_TOKENS="$(curl --fail-with-body --silent --show-error \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
         --get \
@@ -23,6 +32,7 @@
         "${API_BASE}/access_tokens")"
       TOKEN_METADATA="$(printf '%s' "$ACCESS_TOKENS" | jq -ce \
         '[.[] | select(.name == "raver-ai" and .active == true and .revoked == false)] | if length == 1 then .[0] else error("Expected exactly one active raver-ai project token") end')"
+      set_phase "validate project token scope and expiry"
       if ! printf '%s' "$TOKEN_METADATA" | jq -e \
         '(.scopes // []) | index("api") != null' >/dev/null; then
         echo "The raver-ai project token needs the api scope to inspect, rotate, and update its CI variable" >&2
@@ -34,6 +44,7 @@
         TOKEN_EXPIRY_EPOCH="$(date -u -d "$TOKEN_EXPIRES_AT" +%s)"
         ROTATION_CUTOFF_EPOCH="$(date -u -d '+45 days' +%s)"
         if [ "$TOKEN_EXPIRY_EPOCH" -le "$ROTATION_CUTOFF_EPOCH" ]; then
+          set_phase "rotate raver-ai project token"
           NEW_TOKEN_EXPIRES_AT="$(date -u -d '+90 days' +%F)"
           ROTATION_RESPONSE="$(curl --fail-with-body --silent --show-error \
             --request POST \
@@ -42,6 +53,7 @@
             "${API_BASE}/access_tokens/self/rotate")"
           ROTATED_TOKEN="$(printf '%s' "$ROTATION_RESPONSE" | jq -er '.token')"
           VARIABLE_UPDATED=false
+          set_phase "update protected UPSTREAM_SYNC_TOKEN variable"
           for attempt in $(seq 1 5); do
             if VARIABLE_RESPONSE="$(curl --fail-with-body --silent --show-error \
               --request PUT \
@@ -67,8 +79,10 @@
         fi
       fi
 
+      set_phase "resolve upstream Movim master commit"
       UPSTREAM_REFS="$(git ls-remote "$MOVIM_REPOSITORY" refs/heads/master)"
       UPSTREAM_SHA="$(printf '%s\n' "$UPSTREAM_REFS" | awk 'NR == 1 {print $1}')"
+      set_phase "validate upstream commit and compare VERSION"
       if ! printf '%s\n' "$UPSTREAM_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
         echo "Could not resolve a valid Movim master commit from GitHub" >&2
         exit 1
@@ -90,6 +104,7 @@
         MR_IID_TO_MERGE="$1"
         MR_HEAD_SHA="$2"
         PIPELINE_ID=""
+        set_phase "wait for MR pipeline"
         for attempt in $(seq 1 60); do
           MR_PIPELINES="$(curl --fail-with-body --silent --show-error \
             --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
@@ -108,6 +123,7 @@
           exit 1
         fi
 
+        set_phase "enable auto-merge"
         curl --fail-with-body --silent --show-error \
           --request PUT \
           --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
@@ -116,6 +132,7 @@
           "${API_BASE}/merge_requests/${MR_IID_TO_MERGE}/merge" >/dev/null
       }
 
+      set_phase "find existing upstream update MR"
       OPEN_MRS="$(curl --fail-with-body --silent --show-error \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
         --get \
@@ -140,6 +157,7 @@
 
       UPSTREAM_SHORT_SHA="$(printf '%s' "$UPSTREAM_SHA" | cut -c1-12)"
       BRANCH="automation-movim-upstream-${UPSTREAM_SHORT_SHA}"
+      set_phase "check updater branch"
       BRANCH_URL="${API_BASE}/repository/branches/${BRANCH}"
       BRANCH_STATUS="$(curl --silent --show-error --output /dev/null \
         --write-out '%{http_code}' \
@@ -159,6 +177,7 @@
           ;;
       esac
 
+      set_phase "create updater branch"
       curl --fail-with-body --silent --show-error \
         --request POST \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
@@ -166,11 +185,13 @@
         --data-urlencode "ref=develop" \
         "${API_BASE}/repository/branches" >/dev/null
 
+      set_phase "prepare VERSION update"
       sed "s/^movim_version=.*/movim_version=${UPSTREAM_SHA}/" VERSION > VERSION.upstream
       if ! grep -q "^movim_version=${UPSTREAM_SHA}$" VERSION.upstream; then
         echo "Failed to update movim_version in VERSION" >&2
         exit 1
       fi
+      set_phase "commit VERSION update"
       FILE_UPDATE="$(curl --fail-with-body --silent --show-error \
         --request PUT \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
@@ -181,6 +202,7 @@
       SYNC_COMMIT_SHA="$(printf '%s' "$FILE_UPDATE" | jq -er '.commit_id')"
 
       MR_DESCRIPTION="Automated update of Movim to upstream master commit ${UPSTREAM_SHA}. This merge request is set to merge automatically after its pipeline succeeds."
+      set_phase "create upstream update MR"
       MR_JSON="$(curl --fail-with-body --silent --show-error \
         --request POST \
         --header "PRIVATE-TOKEN: ${SYNC_TOKEN}" \
