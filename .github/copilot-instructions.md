@@ -2,6 +2,10 @@
 
 This repository packages the upstream Movim PHP application and optional Galène service into Debian-based Docker images. It does not contain the Movim application source or a project test suite.
 
+## Agent workflow
+
+- Read `.github/agent/README.md` at the start of each task and keep durable implementation decisions there. For multi-step tasks, outline a plan first and then execute it; never store secrets or raw conversation transcripts.
+
 ## Build and validation
 
 - Primary build is Docker Buildx. The Dockerfile expects `assets/galene.tgz` to already exist:
