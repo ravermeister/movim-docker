@@ -23,7 +23,7 @@ This repository packages the upstream Movim PHP application and optional Galène
 - CI tests images by running `bash -n` on the entrypoint, the installed versioned PHP-FPM binary with `-t`, `nginx -t`, and `php -l daemon.php` inside the container.
 - Feature branches and merge requests build and test locally on the native runner without registry login or image publishing.
 - `main` and `develop` push an architecture image to Docker Hub only after its in-job test passes; the release stage assembles version/alias tags. Set a masked `DOCKERHUB_TOKEN` CI/CD variable on both GitLab instances and protect `main`/`develop`; `DOCKERHUB_USERNAME` is `ravermeister`.
-- On `gitlab.rimkus.it`, scheduled runs on `develop` check upstream Movim `master` and open an auto-merge MR when its pinned commit changes. Configure a nightly `02:00 Europe/Berlin` schedule and a masked, protected `UPSTREAM_SYNC_TOKEN` CI/CD variable with `api` scope and permission to update branches and merge into `develop`.
+- On `gitlab.rimkus.it`, scheduled runs on `develop` check upstream Movim `master` and open an auto-merge MR when its pinned commit changes. Configure a nightly `02:00 Europe/Berlin` schedule and a masked, protected `UPSTREAM_SYNC_TOKEN` CI/CD variable with `api` scope and permission to update branches and merge into `develop`. The job self-rotates the `raver-ai` project token when it expires within 30 days, requests a 90-day expiry, and updates the CI variable with the returned token.
 
 ## Architecture
 
