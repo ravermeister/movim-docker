@@ -1,0 +1,148 @@
+.upstream_movim_sync:
+  stage: prepare
+  image: alpine:3.21
+  tags:
+    - docker
+    - arm64
+  variables:
+    GIT_SUBMODULE_STRATEGY: none
+  before_script:
+    - apk add --no-cache curl git jq
+  script:
+    - |
+      : "${UPSTREAM_SYNC_TOKEN:?Set the masked UPSTREAM_SYNC_TOKEN CI/CD variable}"
+
+      UPSTREAM_REFS="$(git ls-remote "$MOVIM_REPOSITORY" refs/heads/master)"
+      UPSTREAM_SHA="$(printf '%s\n' "$UPSTREAM_REFS" | awk 'NR == 1 {print $1}')"
+      if ! printf '%s\n' "$UPSTREAM_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+        echo "Could not resolve a valid Movim master commit from GitHub" >&2
+        exit 1
+      fi
+
+      CURRENT_MOVIM_VERSION="$(sed -n 's/^movim_version=//p' VERSION)"
+      if [ -z "$CURRENT_MOVIM_VERSION" ]; then
+        echo "movim_version is missing from VERSION" >&2
+        exit 1
+      fi
+      case "$UPSTREAM_SHA" in
+        "$CURRENT_MOVIM_VERSION"*)
+          echo "Movim develop is already pinned to upstream master $UPSTREAM_SHA"
+          exit 0
+          ;;
+      esac
+
+      API_BASE="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}"
+      enable_auto_merge() {
+        MR_IID_TO_MERGE="$1"
+        MR_HEAD_SHA="$2"
+        PIPELINE_ID=""
+        for attempt in $(seq 1 60); do
+          MR_PIPELINES="$(curl --fail-with-body --silent --show-error \
+            --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+            --get \
+            --data-urlencode "per_page=100" \
+            "${API_BASE}/merge_requests/${MR_IID_TO_MERGE}/pipelines")"
+          PIPELINE_ID="$(printf '%s' "$MR_PIPELINES" | jq -r \
+            --arg sha "$MR_HEAD_SHA" '[.[] | select(.sha == $sha)][0].id // empty')"
+          if [ -n "$PIPELINE_ID" ]; then
+            break
+          fi
+          sleep 10
+        done
+        if [ -z "$PIPELINE_ID" ]; then
+          echo "No MR pipeline was created for commit $MR_HEAD_SHA" >&2
+          exit 1
+        fi
+
+        curl --fail-with-body --silent --show-error \
+          --request PUT \
+          --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+          --data-urlencode "auto_merge=true" \
+          --data-urlencode "should_remove_source_branch=true" \
+          "${API_BASE}/merge_requests/${MR_IID_TO_MERGE}/merge" >/dev/null
+      }
+
+      OPEN_MRS="$(curl --fail-with-body --silent --show-error \
+        --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+        --get \
+        --data-urlencode "state=opened" \
+        --data-urlencode "target_branch=develop" \
+        --data-urlencode "per_page=100" \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/merge_requests")"
+      PENDING_MR="$(printf '%s' "$OPEN_MRS" | jq -r \
+        '[.[] | select(.source_branch | startswith("automation-movim-upstream-"))][0] // empty')"
+      if [ -n "$PENDING_MR" ]; then
+        PENDING_MR_IID="$(printf '%s' "$PENDING_MR" | jq -er '.iid')"
+        PENDING_MR_URL="$(printf '%s' "$PENDING_MR" | jq -er '.web_url')"
+        PENDING_MR_SHA="$(printf '%s' "$PENDING_MR" | jq -er '.sha')"
+        if [ "$(printf '%s' "$PENDING_MR" | jq -r '.merge_when_pipeline_succeeds')" = "true" ]; then
+          echo "An upstream-update MR is already set to auto-merge: $PENDING_MR_URL"
+          exit 0
+        fi
+        echo "An upstream-update MR is already open; enabling auto-merge after its pipeline: $PENDING_MR_URL"
+        enable_auto_merge "$PENDING_MR_IID" "$PENDING_MR_SHA"
+        exit 0
+      fi
+
+      UPSTREAM_SHORT_SHA="$(printf '%s' "$UPSTREAM_SHA" | cut -c1-12)"
+      BRANCH="automation-movim-upstream-${UPSTREAM_SHORT_SHA}"
+      BRANCH_URL="${API_BASE}/repository/branches/${BRANCH}"
+      BRANCH_STATUS="$(curl --silent --show-error --output /dev/null \
+        --write-out '%{http_code}' \
+        --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+        "$BRANCH_URL")"
+      case "$BRANCH_STATUS" in
+        200)
+          curl --fail-with-body --silent --show-error \
+            --request DELETE \
+            --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+            "$BRANCH_URL" >/dev/null
+          ;;
+        404) ;;
+        *)
+          echo "Unexpected status $BRANCH_STATUS while checking $BRANCH" >&2
+          exit 1
+          ;;
+      esac
+
+      curl --fail-with-body --silent --show-error \
+        --request POST \
+        --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+        --data-urlencode "branch=${BRANCH}" \
+        --data-urlencode "ref=develop" \
+        "${API_BASE}/repository/branches" >/dev/null
+
+      sed "s/^movim_version=.*/movim_version=${UPSTREAM_SHA}/" VERSION > VERSION.upstream
+      if ! grep -q "^movim_version=${UPSTREAM_SHA}$" VERSION.upstream; then
+        echo "Failed to update movim_version in VERSION" >&2
+        exit 1
+      fi
+      FILE_UPDATE="$(curl --fail-with-body --silent --show-error \
+        --request PUT \
+        --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+        --data-urlencode "branch=${BRANCH}" \
+        --data-urlencode "commit_message=Update Movim upstream to ${UPSTREAM_SHORT_SHA}" \
+        --data-urlencode "content@VERSION.upstream" \
+        "${API_BASE}/repository/files/VERSION")"
+      SYNC_COMMIT_SHA="$(printf '%s' "$FILE_UPDATE" | jq -er '.commit_id')"
+
+      MR_DESCRIPTION="Automated update of Movim to upstream master commit ${UPSTREAM_SHA}. This merge request is set to merge automatically after its pipeline succeeds."
+      MR_JSON="$(curl --fail-with-body --silent --show-error \
+        --request POST \
+        --header "PRIVATE-TOKEN: ${UPSTREAM_SYNC_TOKEN}" \
+        --data-urlencode "source_branch=${BRANCH}" \
+        --data-urlencode "target_branch=develop" \
+        --data-urlencode "title=Update Movim upstream to ${UPSTREAM_SHORT_SHA}" \
+        --data-urlencode "description=${MR_DESCRIPTION}" \
+        --data-urlencode "remove_source_branch=true" \
+        "${API_BASE}/merge_requests")"
+      MR_IID="$(printf '%s' "$MR_JSON" | jq -er '.iid')"
+      MR_URL="$(printf '%s' "$MR_JSON" | jq -er '.web_url')"
+      MR_HEAD_SHA="$(printf '%s' "$MR_JSON" | jq -er '.sha')"
+      if [ "$MR_HEAD_SHA" != "$SYNC_COMMIT_SHA" ]; then
+        echo "Unexpected MR head $MR_HEAD_SHA, expected commit $SYNC_COMMIT_SHA" >&2
+        exit 1
+      fi
+
+      enable_auto_merge "$MR_IID" "$MR_HEAD_SHA"
+      printf 'Created auto-merge MR !%s for Movim %s: %s\n' "$MR_IID" "$UPSTREAM_SHA" "$MR_URL"

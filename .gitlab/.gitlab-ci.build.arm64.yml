@@ -2,7 +2,7 @@ galene_arm64:
   stage: sync
   extends: .galene
   rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it"'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE != "schedule"'
 
 image_arm64:
   extends: .image_build_test_publish
@@ -16,12 +16,12 @@ image_arm64:
     DOCKERFILE_TARGET: movim-arm64
   rules:
     - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH && $CI_PIPELINE_SOURCE != "schedule"'
 
 publish_manifest:
   extends: .image_manifest
   rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE != "schedule" && ($CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop")'
   needs:
     - prepare_image_arm64
     - image_arm64
@@ -35,7 +35,7 @@ release_main:
     - docker
     - arm64
   rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE != "schedule" && $CI_COMMIT_BRANCH == "main"'
 
 release_develop:
   extends: .gitlab_release
@@ -46,4 +46,4 @@ release_develop:
     - docker
     - arm64
   rules:
-    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_COMMIT_BRANCH == "develop"'
+    - if: '$CI_SERVER_URL == "https://gitlab.rimkus.it" && $CI_PIPELINE_SOURCE != "schedule" && $CI_COMMIT_BRANCH == "develop"'
