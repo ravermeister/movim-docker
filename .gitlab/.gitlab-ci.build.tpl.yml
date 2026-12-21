@@ -92,7 +92,11 @@
     - |
       case "$CI_COMMIT_BRANCH" in
         main)
-          RELEASE_TAG="$IMAGE_VERSION"
+          if printf '%s\n' "$IMAGE_VERSION" | grep -Eq '^[[:xdigit:]]{40}$'; then
+            RELEASE_TAG="movim-${IMAGE_VERSION}"
+          else
+            RELEASE_TAG="$IMAGE_VERSION"
+          fi
           RELEASE_NAME="Movim $IMAGE_VERSION"
           ;;
         develop)
