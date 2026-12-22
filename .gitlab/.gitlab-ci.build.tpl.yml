@@ -106,7 +106,7 @@
       esac
 
       if printf '%s\n' "$RELEASE_TAG" | grep -Eq '^[[:xdigit:]]{40}($|-)'; then
-        RELEASE_TAG="movim-${RELEASE_TAG}"
+        RELEASE_TAG="$(printf '%s\n' "$RELEASE_TAG" | sed -E 's/^([[:xdigit:]]{12})[[:xdigit:]]{28}/\1/')"
       fi
 
       RELEASE_DESCRIPTION=$(printf 'Docker image: `%s:%s`\n\nPull with `docker pull %s:%s`.\n' \
