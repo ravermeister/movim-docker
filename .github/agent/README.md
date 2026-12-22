@@ -15,6 +15,7 @@ Keep durable user decisions and implementation facts here so future work can use
 - Feature and merge-request pipelines build and test. `main` and `develop` publish images; `main` publishes the stable version and `latest`, while `develop` publishes snapshot tags.
 - The `develop` upstream check is scheduled monthly on the first day at 02:00 `Europe/Berlin`. It opens an MR for an upstream pin change and enables auto-merge after its pipeline succeeds.
 - `UPSTREAM_SYNC_TOKEN` is a protected, masked project variable. The `raver-ai` project token has API/self-rotation permissions; the updater rotates it with 45 days or less remaining, requests a 90-day expiry, and updates the CI variable. Never record token values here.
+- GitLab refuses to create Git tags whose names are exactly a 40-character SHA. When a stable image version is such a full SHA, prefix only the GitLab release tag with `movim-`; keep Docker Hub image tags unchanged.
 
 ## README and project overview badges
 
@@ -32,3 +33,9 @@ Keep durable user decisions and implementation facts here so future work can use
 5. After the fix MR passes and is merged, run the schedule once and verify that it creates the upstream MR and enables auto-merge.
 
 Evidence: job 38936 initially failed at `script_failure` on commit `a938dda`. Diagnostic run 38959 on commit `623f7d5` confirmed the `commit VERSION update` phase; the updater branch commit `c087a39815e7a8f2569c909457628068da94d1fb` and updated `VERSION` existed, but no MR was created. Never log token values.
+
+## Release tag failure
+
+- On 2026-12-21, main pipeline 36526 published the Docker Hub manifest but could not create the GitLab release for `d0aa73679df21e36489a1f1609f460c264fbbd81`.
+- GitLab 19.6.4 returns `You cannot create a tag with a SHA-1 or SHA-256 tag name` when asked to create a tag named as that full commit SHA. `glab release create` surfaced this as an HTTP 500 Uberspace error page; the proxy was not the root cause.
+- The release template now prefixes a 40-character hexadecimal main version with `movim-` for the GitLab release tag only. Docker Hub image tags and release asset links continue to use the unchanged version.
