@@ -15,7 +15,7 @@ Keep durable user decisions and implementation facts here so future work can use
 - Feature and merge-request pipelines build and test. `main` and `develop` publish images; `main` publishes the stable version and `latest`, while `develop` publishes snapshot tags.
 - The `develop` upstream check is scheduled monthly on the first day at 02:00 `Europe/Berlin`. It opens an MR for an upstream pin change and enables auto-merge after its pipeline succeeds.
 - `UPSTREAM_SYNC_TOKEN` is a protected, masked project variable. The `raver-ai` project token has API/self-rotation permissions; the updater rotates it with 45 days or less remaining, requests a 90-day expiry, and updates the CI variable. Never record token values here.
-- GitLab refuses to create Git tags whose names are exactly a 40-character SHA. When a stable image version is such a full SHA, prefix only the GitLab release tag with `movim-`; keep Docker Hub image tags unchanged.
+- GitLab refuses to create Git tags whose names start with a 40-character SHA, including suffixed tags such as `<sha>-SNAPSHOT-<pipeline>`. Use the first 12 characters of the leading SHA in the GitLab release tag and preserve any suffix; keep Docker Hub image tags unchanged.
 
 ## README and project overview badges
 
@@ -37,5 +37,6 @@ Evidence: job 38936 initially failed at `script_failure` on commit `a938dda`. Di
 ## Release tag failure
 
 - On 2026-12-21, main pipeline 36526 published the Docker Hub manifest but could not create the GitLab release for `d0aa73679df21e36489a1f1609f460c264fbbd81`.
-- GitLab 19.6.4 returns `You cannot create a tag with a SHA-1 or SHA-256 tag name` when asked to create a tag named as that full commit SHA. `glab release create` surfaced this as an HTTP 500 Uberspace error page; the proxy was not the root cause.
-- The release template now prefixes a 40-character hexadecimal main version with `movim-` for the GitLab release tag only. Docker Hub image tags and release asset links continue to use the unchanged version.
+- GitLab 19.6.4 returns `You cannot create a tag with a SHA-1 or SHA-256 tag name` for a bare full commit SHA and for a tag beginning with that SHA followed by `-SNAPSHOT-<pipeline>`. `glab release create` surfaced this as an HTTP 500 Uberspace error page; the proxy was not the root cause.
+- Use only the first 12 characters of a leading 40-character hexadecimal SHA in the GitLab release tag, preserving any suffix (on either `main` or `develop`). Docker Hub image tags and release asset links continue to use the unchanged image version.
+- The main release was recovered as `movim-d0aa73679df21e36489a1f1609f460c264fbbd81`; the post-MR develop snapshot release was recovered as `movim-d0aa73679df21e36489a1f1609f460c264fbbd81-SNAPSHOT-313`.
